@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Regalo #10 — Golden Lens · El Regalo de la Gratitud</title>
+<style>
+  :root{
+    --gold-1:#f7d774;
+    --gold-2:#e0a82e;
+    --gold-3:#8a5a00;
+    --ink:#2a1a00;
+    --paper:#fff8e7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    width:100%;height:100%;overflow:hidden;
+    font-family:"Georgia","Times New Roman",serif;
+    background:radial-gradient(ellipse at center,#1a1208 0%,#000 100%);
+    color:var(--paper);
+    user-select:none;
+    touch-action:none;
+  }
+  #stage{
+    position:fixed;inset:0;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #gameCanvas{
+    display:block;
+    box-shadow:0 0 60px rgba(224,168,46,.35), 0 0 120px rgba(224,168,46,.15);
+    border-radius:14px;
+    background:#000;
+    cursor:crosshair;
+    touch-action:none;
+  }
+  #hud{
+    position:fixed;top:18px;left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    pointer-events:none;z-index:5;
+    text-shadow:0 2px 8px rgba(0,0,0,.8);
+  }
+  #hud h1{
+    font-size:clamp(14px,2.2vw,20px);
+    letter-spacing:3px;
+    color:var(--gold-1);
+    font-weight:400;
+    text-transform:uppercase;
+  }
+  #progressBar{
+    width:min(320px,70vw);height:10px;
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(247,215,116,.4);
+    border-radius:999px;overflow:hidden;
+    backdrop-filter:blur(4px);
+  }
+  #progressFill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,#fff3b0,#e0a82e,#8a5a00);
+    box-shadow:0 0 10px #f7d774;
+    transition:width .15s ease;
+  }
+  #progressText{
+    font-size:clamp(12px,1.6vw,14px);
+    color:var(--gold-1);
+    letter-spacing:1px;
+  }
+  #hint{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    font-size:clamp(11px,1.4vw,13px);
+    color:rgba(247,215,116,.75);
+    letter-spacing:2px;text-transform:uppercase;
+    pointer-events:none;z-index:5;
+    animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{opacity:.55;}50%{opacity:1;}
+  }
+
+  /* ===== Modal Victoria ===== */
+  #victoryOverlay{
+    position:fixed;inset:0;z-index:20;
+    display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(247,215,116,.25),rgba(0,0,0,.85));
+    backdrop-filter:blur(6px);
+    animation:fadeIn .8s ease both;
+    padding:20px;
+  }
+  #victoryOverlay.show{display:flex;}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+  .victoryCard{
+    max-width:640px;width:100%;
+    background:linear-gradient(160deg,#fff8e7 0%,#f7e3a8 100%);
+    color:var(--ink);
+    border-radius:18px;
+    padding:clamp(22px,4vw,40px);
+    box-shadow:
+      0 0 0 1px rgba(138,90,0,.3),
+      0 20px 60px rgba(0,0,0,.6),
+      0 0 80px rgba(247,215,116,.5);
+    text-align:center;
+    animation:riseIn .9s cubic-bezier(.2,.9,.3,1.2) both;
+    position:relative;overflow:hidden;
+  }
+  .victoryCard::before{
+    content:"";position:absolute;inset:8px;
+    border:1px solid rgba(138,90,0,.35);
+    border-radius:12px;pointer-events:none;
+  }
+  @keyframes riseIn{
+    from{opacity:0;transform:translateY(30px) scale(.95)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  .victoryCard h2{
+    font-size:clamp(20px,3.4vw,30px);
+    color:var(--gold-3);
+    margin-bottom:18px;
+    letter-spacing:1px;
+    text-shadow:0 1px 0 rgba(255,255,255,.6);
+  }
+  .victoryCard h2::before,.victoryCard h2::after{
+    content:"✦";color:var(--gold-2);margin:0 .6em;font-size:.7em;
+  }
+  .victoryCard p{
+    font-size:clamp(14px,1.8vw,16px);
+    line-height:1.75;
+    text-align:justify;
+    margin-bottom:14px;
+    color:#3a2800;
+  }
+  .victoryCard .quote{
+    display:block;
+    margin:18px auto 22px;
+    padding:14px 18px;
+    font-style:italic;
+    font-size:clamp(13px,1.6vw,15px);
+    color:#5a3d00;
+    background:rgba(247,215,116,.35);
+    border-left:3px solid var(--gold-2);
+    border-right:3px solid var(--gold-2);
+    border-radius:6px;
+    line-height:1.6;
+  }
+  .btnRestart{
+    display:inline-block;
+    padding:12px 34px;
+    font-family:inherit;font-size:15px;letter-spacing:2px;
+    text-transform:uppercase;
+    color:#fff8e7;
+    background:linear-gradient(180deg,#e0a82e,#8a5a00);
+    border:1px solid #5a3d00;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(138,90,0,.4), inset 0 1px 0 rgba(255,255,255,.3);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btnRestart:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(138,90,0,.55), inset 0 1px 0 rgba(255,255,255,.3);}
+  .btnRestart:active{transform:translateY(0);}
+
+  /* Flash dorado al ganar */
+  #flash{
+    position:fixed;inset:0;z-index:15;pointer-events:none;
+    background:radial-gradient(circle at center,rgba(255,243,176,.95),rgba(247,215,116,0) 70%);
+    opacity:0;
+  }
+  #flash.active{animation:flashAnim 1.4s ease-out forwards;}
+  @keyframes flashAnim{
+    0%{opacity:0}
+    20%{opacity:1}
+    100%{opacity:0}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<div id="hud">
+  <h1>Regalo #10 · Golden Lens</h1>
+  <div id="progressBar"><div id="progressFill"></div></div>
+  <div id="progressText">Lienzo Despejado: 0% / 80%</div>
+</div>
+
+<div id="hint">✦ Arrastra el cursor o el dedo para limpiar el lienzo ✦</div>
+
+<div id="flash"></div>
+
+<div id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+  <div class="victoryCard">
+    <h2 id="victoryTitle">Mikii has completado El Regalo de la Gratitud</h2>
+    <p>
+      La gratitud no depende de que todo en la vida sea perfecto, sino de la capacidad
+      de reconocer las infinitas bendiciones que ya nos rodean y que a menudo damos por
+      sentadas: la salud para despertar, la música, el pan en la mesa y las personas que
+      caminan a nuestro lado. Quien aprende a ser agradecido en lo poco, descubre que ya
+      lo tiene todo.
+    </p>
+    <p>
+      Que nunca te falte la sensibilidad para detenerte en medio de la prisa, mirar a tu
+      alrededor y dar gracias por la oportunidad milagrosa de estar vivo.
+    </p>
+    <span class="quote">
+      «Dad gracias en todo, porque esta es la voluntad de Dios para con vosotros en Cristo Jesús.»
+      <br><strong>— 1 Tesalonicenses 5:18</strong>
+    </span>
+    <button class="btnRestart" id="btnRestart">Reiniciar</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ====== Configuración ======
+  const THRESHOLD_WIN = 0.80;
+  const BRUSH_RADIUS  = 34;
+  const SAMPLE_STEP   = 18;
+  const STORAGE_KEY   = "regalo_10_completado";
+
+  // ====== Elementos ======
+  const canvas      = document.getElementById("gameCanvas");
+  const ctx         = canvas.getContext("2d");
+  const progressFill= document.getElementById("progressFill");
+  const progressText= document.getElementById("progressText");
+  const flashEl     = document.getElementById("flash");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const btnRestart  = document.getElementById("btnRestart");
+  const hintEl      = document.getElementById("hint");
+
+  // ====== Estado ======
+  let W = 0, H = 0, DPR = 1;
+  let isDrawing = false;
+  let lastX = -1, lastY = -1;
+  let won = false;
+  let progress = 0;
+  let bgImage = null;
+  let scratchCanvas, scratchCtx;
+  let moveCounter = 0;
+
+  // ====== Resize ======
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const maxW = Math.min(window.innerWidth - 32, 960);
+    const maxH = Math.min(window.innerHeight - 140, 640);
+    const ratio = 4/3;
+    let w = maxW, h = maxW / ratio;
+    if(h > maxH){ h = maxH; w = h * ratio; }
+    W = Math.floor(w);
+    H = Math.floor(h);
+
+    canvas.style.width  = W + "px";
+    canvas.style.height = H + "px";
+    canvas.width  = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+
+    buildBackground();
+    buildScratchLayer();
+    progress = 0;
+    updateHUD();
+    render();
+  }
+
+  // ====== Fondo ======
+  function buildBackground(){
+    const off = document.createElement("canvas");
+    off.width = W; off.height = H;
+    const o = off.getContext("2d");
+
+    const g = o.createRadialGradient(W/2,H/2,20, W/2,H/2, Math.max(W,H)*0.75);
+    g.addColorStop(0,   "#fff3b0");
+    g.addColorStop(0.35,"#f7d774");
+    g.addColorStop(0.7, "#e0a82e");
+    g.addColorStop(1,   "#8a5a00");
+    o.fillStyle = g;
+    o.fillRect(0,0,W,H);
+
+    o.save();
+    o.globalCompositeOperation = "lighter";
+    const rays = 14;
+    for(let i=0;i<rays;i++){
+      const a = (i/rays)*Math.PI*2;
+      const x1 = W/2, y1 = H/2;
+      const x2 = W/2 + Math.cos(a)*Math.max(W,H);
+      const y2 = H/2 + Math.sin(a)*Math.max(W,H);
+      const grad = o.createLinearGradient(x1,y1,x2,y2);
+      grad.addColorStop(0,"rgba(255,255,220,.55)");
+      grad.addColorStop(1,"rgba(255,255,220,0)");
+      o.fillStyle = grad;
+      o.beginPath();
+      o.moveTo(x1,y1);
+      const spread = 0.08;
+      o.lineTo(W/2 + Math.cos(a-spread)*Math.max(W,H), H/2 + Math.sin(a-spread)*Math.max(W,H));
+      o.lineTo(W/2 + Math.cos(a+spread)*Math.max(W,H), H/2 + Math.sin(a+spread)*Math.max(W,H));
+      o.closePath();
+      o.fill();
+    }
+    o.restore();
+
+    o.save();
+    o.globalAlpha = 0.18;
+    o.fillStyle = "#fff8e7";
+    o.font = `bold ${Math.floor(W*0.13)}px Georgia, serif`;
+    o.textAlign = "center";
+    o.textBaseline = "middle";
+    o.fillText("GRATITUD", W/2, H/2);
+    o.restore();
+
+    const icons = [
+      {draw:drawSun,    x:0.15, y:0.22, s:1.0},
+      {draw:drawBread,  x:0.82, y:0.25, s:1.0},
+      {draw:drawHeart,  x:0.50, y:0.15, s:0.9},
+      {draw:drawNotes,  x:0.20, y:0.78, s:1.0},
+      {draw:drawCross,  x:0.80, y:0.78, s:1.0},
+      {draw:drawHands,  x:0.50, y:0.82, s:1.1},
+      {draw:drawStar,   x:0.35, y:0.45, s:0.7},
+      {draw:drawStar,   x:0.68, y:0.55, s:0.6},
+      {draw:drawLeaf,   x:0.12, y:0.50, s:0.9},
+      {draw:drawLeaf,   x:0.88, y:0.52, s:0.9},
+    ];
+    const base = Math.min(W,H)*0.09;
+    icons.forEach(it=>{
+      o.save();
+      o.translate(it.x*W, it.y*H);
+      o.globalAlpha = 0.85;
+      it.draw(o, base*it.s);
+      o.restore();
+    });
+
+    o.save();
+    for(let i=0;i<80;i++){
+      const px = Math.random()*W;
+      const py = Math.random()*H;
+      const r  = Math.random()*2 + 0.5;
+      o.fillStyle = `rgba(255,255,220,${Math.random()*0.6+0.2})`;
+      o.beginPath();
+      o.arc(px,py,r,0,Math.PI*2);
+      o.fill();
+    }
+    o.restore();
+
+    bgImage = off;
+  }
+
+  // ====== Capa de rascado ======
+  function buildScratchLayer(){
+    scratchCanvas = document.createElement("canvas");
+    scratchCanvas.width = W;
+    scratchCanvas.height = H;
+    scratchCtx = scratchCanvas.getContext("2d");
+
+    const g = scratchCtx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,"#2b2b30");
+    g.addColorStop(0.5,"#1e1e22");
+    g.addColorStop(1,"#141418");
+    scratchCtx.fillStyle = g;
+    scratchCtx.fillRect(0,0,W,H);
+
+    scratchCtx.save();
+    for(let i=0;i<2500;i++){
+      const x = Math.random()*W;
+      const y = Math.random()*H;
+      const a = Math.random()*0.15;
+      scratchCtx.fillStyle = `rgba(255,255,255,${a})`;
+      scratchCtx.fillRect(x,y,1,1);
+    }
+    scratchCtx.restore();
+
+    scratchCtx.save();
+    scratchCtx.globalAlpha = 0.18;
+    scratchCtx.fillStyle = "#f7d774";
+    scratchCtx.font = `italic ${Math.floor(W*0.045)}px Georgia, serif`;
+    scratchCtx.textAlign = "center";
+    scratchCtx.textBaseline = "middle";
+    scratchCtx.fillText("Limpia la rutina para descubrir la luz…", W/2, H/2);
+    scratchCtx.restore();
+
+    scratchCtx.save();
+    scratchCtx.strokeStyle = "rgba(247,215,116,0.25)";
+    scratchCtx.lineWidth = 2;
+    scratchCtx.strokeRect(10,10,W-20,H-20);
+    scratchCtx.restore();
+  }
+
+  // ====== Render ======
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    if(bgImage) ctx.drawImage(bgImage, 0, 0, W, H);
+    if(scratchCanvas) ctx.drawImage(scratchCanvas, 0, 0, W, H);
+  }
+
+  // ====== Rascado ======
+  function scratchAt(x,y){
+    if(won) return;
+    scratchCtx.save();
+    scratchCtx.globalCompositeOperation = "destination-out";
+    const grad = scratchCtx.createRadialGradient(x,y,0, x,y,BRUSH_RADIUS);
+    grad.addColorStop(0,"rgba(0,0,0,1)");
+    grad.addColorStop(0.7,"rgba(0,0,0,.9)");
+    grad.addColorStop(1,"rgba(0,0,0,0)");
+    scratchCtx.fillStyle = grad;
+    scratchCtx.beginPath();
+    scratchCtx.arc(x,y,BRUSH_RADIUS,0,Math.PI*2);
+    scratchCtx.fill();
+    scratchCtx.restore();
+
+    if(lastX>=0){
+      scratchCtx.save();
+      scratchCtx.globalCompositeOperation = "destination-out";
+      scratchCtx.strokeStyle = "rgba(0,0,0,1)";
+      scratchCtx.lineWidth = BRUSH_RADIUS*1.6;
+      scratchCtx.lineCap = "round";
+      scratchCtx.beginPath();
+      scratchCtx.moveTo(lastX,lastY);
+      scratchCtx.lineTo(x,y);
+      scratchCtx.stroke();
+      scratchCtx.restore();
+    }
+    lastX = x; lastY = y;
+    
+    // Renderizar inmediatamente
+    render();
+  }
+
+  // ====== Progreso ======
+  function computeProgress(){
+    const step = SAMPLE_STEP;
+    let data;
+    try{
+      data = scratchCtx.getImageData(0,0,W,H).data;
+    }catch(e){ return 0; }
+    let total = 0, cleared = 0;
+    for(let y=0;y<H;y+=step){
+      for(let x=0;x<W;x+=step){
+        const idx = (y*W + x)*4 + 3;
+        total++;
+        if(data[idx] < 40) cleared++;
+      }
+    }
+    return total>0 ? cleared/total : 0;
+  }
+
+  function updateHUD(){
+    const pct = Math.round(progress*100);
+    progressFill.style.width = Math.min(100, (progress/THRESHOLD_WIN)*100) + "%";
+    progressText.textContent = `Lienzo Despejado: ${pct}% / 80%`;
+  }
+
+  // ====== Victoria ======
+  function triggerVictory(){
+    if(won) return;
+    won = true;
+
+    scratchCtx.clearRect(0,0,W,H);
+    render();
+
+    flashEl.classList.remove("active");
+    void flashEl.offsetWidth;
+    flashEl.classList.add("active");
+
+    hintEl.style.display = "none";
+
+    try{ localStorage.setItem(STORAGE_KEY, "true"); }catch(e){}
+
+    setTimeout(()=>{
+      victoryOverlay.classList.add("show");
+    }, 700);
+  }
+
+  // ====== Reiniciar ======
+  function resetGame(){
+    won = false;
+    progress = 0;
+    lastX = lastY = -1;
+    moveCounter = 0;
+    victoryOverlay.classList.remove("show");
+    flashEl.classList.remove("active");
+    hintEl.style.display = "";
+    buildScratchLayer();
+    render();
+    updateHUD();
+  }
+  btnRestart.addEventListener("click", resetGame);
+
+  // ====== Input ======
+  function getPos(evt){
+    const rect = canvas.getBoundingClientRect();
+    const p = evt.touches ? evt.touches[0] : evt;
+    return {
+      x: (p.clientX - rect.left) * (W / rect.width),
+      y: (p.clientY - rect.top)  * (H / rect.height)
+    };
+  }
+
+  function onStart(e){
+    if(won) return;
+    e.preventDefault();
+    isDrawing = true;
+    const {x,y} = getPos(e);
+    lastX = x; lastY = y;
+    scratchAt(x,y);
+  }
+
+  function onMove(e){
+    if(!isDrawing || won) return;
+    e.preventDefault();
+    const {x,y} = getPos(e);
+    scratchAt(x,y);
+    
+    moveCounter++;
+    if(moveCounter % 6 === 0){
+      progress = computeProgress();
+      updateHUD();
+      if(progress >= THRESHOLD_WIN){
+        triggerVictory();
+      }
+    }
+  }
+
+  function onEnd(e){
+    if(!isDrawing) return;
+    isDrawing = false;
+    lastX = lastY = -1;
+    progress = computeProgress();
+    updateHUD();
+    if(progress >= THRESHOLD_WIN){
+      triggerVictory();
+    }
+  }
+
+  canvas.addEventListener("mousedown", onStart);
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup",   onEnd);
+
+  canvas.addEventListener("touchstart", onStart, {passive:false});
+  canvas.addEventListener("touchmove",  onMove,  {passive:false});
+  canvas.addEventListener("touchend",   onEnd);
+  canvas.addEventListener("touchcancel",onEnd);
+
+  // ====== Init ======
+  window.addEventListener("resize", ()=>{
+    resize();
+  });
+
+  resize();
+
+  // ====== Íconos de bendiciones ======
+  function drawSun(c, size){
+    c.fillStyle = "#fff3b0";
+    c.beginPath();
+    c.arc(0,0,size*0.4,0,Math.PI*2);
+    c.fill();
+    c.strokeStyle = "#fff3b0";
+    c.lineWidth = size*0.08;
+    for(let i=0;i<8;i++){
+      const a = (i/8)*Math.PI*2;
+      c.beginPath();
+      c.moveTo(Math.cos(a)*size*0.5, Math.sin(a)*size*0.5);
+      c.lineTo(Math.cos(a)*size*0.8, Math.sin(a)*size*0.8);
+      c.stroke();
+    }
+  }
+
+  function drawBread(c, size){
+    c.fillStyle = "#d4a574";
+    c.beginPath();
+    c.ellipse(0,0,size*0.6,size*0.4,0,0,Math.PI*2);
+    c.fill();
+    c.strokeStyle = "#8a5a00";
+    c.lineWidth = size*0.05;
+    c.stroke();
+  }
+
+  function drawHeart(c, size){
+    c.fillStyle = "#ff6b9d";
+    c.beginPath();
+    const x = 0, y = 0;
+    c.moveTo(x, y+size*0.3);
+    c.bezierCurveTo(x, y, x-size*0.5, y, x-size*0.5, y+size*0.3);
+    c.bezierCurveTo(x-size*0.5, y+size*0.6, x, y+size*0.8, x, y+size);
+    c.bezierCurveTo(x, y+size*0.8, x+size*0.5, y+size*0.6, x+size*0.5, y+size*0.3);
+    c.bezierCurveTo(x+size*0.5, y, x, y, x, y+size*0.3);
+    c.fill();
+  }
+
+  function drawNotes(c, size){
+    c.fillStyle = "#fff8e7";
+    c.font = `bold ${size}px serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("♪", -size*0.3, 0);
+    c.fillText("♫", size*0.3, 0);
+  }
+
+  function drawCross(c, size){
+    c.fillStyle = "#fff8e7";
+    c.fillRect(-size*0.1, -size*0.5, size*0.2, size);
+    c.fillRect(-size*0.4, -size*0.2, size*0.8, size*0.2);
+  }
+
+  function drawHands(c, size){
+    c.fillStyle = "#f7d774";
+    c.beginPath();
+    c.arc(-size*0.3, 0, size*0.3, 0, Math.PI*2);
+    c.arc(size*0.3, 0, size*0.3, 0, Math.PI*2);
+    c.fill();
+  }
+
+  function drawStar(c, size){
+    c.fillStyle = "#fff3b0";
+    c.beginPath();
+    for(let i=0;i<5;i++){
+      const a = (i/5)*Math.PI*2 - Math.PI/2;
+      const r = i%2===0 ? size*0.5 : size*0.2;
+      if(i===0) c.moveTo(Math.cos(a)*r, Math.sin(a)*r);
+      else c.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+    }
+    c.closePath();
+    c.fill();
+  }
+
+  function drawLeaf(c, size){
+    c.fillStyle = "#7cb342";
+    c.beginPath();
+    c.ellipse(0,0,size*0.3,size*0.6,Math.PI/4,0,Math.PI*2);
+    c.fill();
+  }
+
+})();
+</script>
+</body>
+</html>
